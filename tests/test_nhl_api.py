@@ -66,7 +66,7 @@ def test_roster(nhl):
 def test_skater_stats(nhl):
     client, _ = nhl
     stats = client.skater_stats()
-    assert len(stats) == 2
+    assert len(stats) == 4
     assert stats[0].name  # sorted by points desc
     assert stats[0].points >= stats[1].points
 

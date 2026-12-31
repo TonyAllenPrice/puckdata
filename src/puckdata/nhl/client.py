@@ -31,6 +31,7 @@ from puckdata.core.models import (
     Standing,
     Team,
 )
+from puckdata.core.player_index import PlayerIndex, normalize_name
 from puckdata.core.provider import Provider
 from puckdata.core.seasons import season_id
 
@@ -64,6 +65,7 @@ class NHLClient(Provider):
         # The module-level client is a singleton, so this is effectively global.
         self._all_teams_memo: list[Team] | None = None
         self._teams_memo: dict[tuple[int, bool], ModelList[Team]] = {}
+        self._player_index = PlayerIndex(self.settings)
 
     @staticmethod
     def _rows(payload: Any) -> list[dict[str, Any]]:
@@ -317,6 +319,111 @@ class NHLClient(Provider):
             lambda iv: self.web.get_json(f"/gamecenter/{game_id}/play-by-play", min_interval=iv),
         )
         return ModelList(self._to_play(p) for p in data.get("plays", []))
+
+    def find_player(
+        self,
+        query: str | None = None,
+        first: str | None = None,
+        last: str | None = None,
+        team: str | None = None,
+        season: int | None = None,
+        position: str | None = None,
+    ) -> ModelList[Player]:
+        """Search players by name, returning matching ``Player`` records.
+
+        ``query`` is free text matched token-wise against the full name, so
+        "mcdavid", "connor mcdavid", and "mcdavid connor" all work.
+        ``first``/``last`` filter the respective name parts (substring,
+        accent/punctuation-insensitive). ``team`` filters by triCode,
+        ``position`` by position code (C/L/R/D/G), and ``season`` by season
+        start year.
+
+        With ``season=None`` the search covers every indexed season plus the
+        current one; pass a year to restrict to that season. Results are
+        deduplicated by player id — one ``Player`` per id, preferring the most
+        recent matching season — sorted by name. The index persists in the
+        local cache, so repeat searches are instant.
+        """
+        if not any([query, first, last]):
+            raise ValueError("find_player requires a name: query, first, or last")
+
+        self._seasons_to_index(season)
+        rows = self._player_index.rows(LEAGUE, season)
+        tokens = normalize_name(query or "")[0].split()
+        first_q = normalize_name(first)[0] if first else ""
+        last_q = normalize_name(last)[0] if last else ""
+        team_u = team.upper() if team else None
+        pos_u = position.strip().upper() if position else None
+
+        matches: dict[int, dict[str, Any]] = {}
+        for r in rows:
+            if tokens and not all(t in r["norm_name"] for t in tokens):
+                continue
+            if first_q and first_q not in r["norm_first"]:
+                continue
+            if last_q and last_q not in r["norm_last"]:
+                continue
+            if team_u and team_u not in {a.strip() for a in r["team"].split(",")}:
+                continue
+            if pos_u and r["position"].upper() != pos_u:
+                continue
+            # Dedupe by player id, preferring the most recent season.
+            cur = matches.get(r["player_id"])
+            if cur is None or r["season"] > cur["season"]:
+                matches[r["player_id"]] = r
+
+        players = [
+            Player(
+                id=r["player_id"],
+                name=r["name"],
+                position=r["position"],
+                team_abbrev=r["team"].split(",")[0].strip(),
+                season=r["season"],
+                raw=r,
+            )
+            for r in matches.values()
+        ]
+        players.sort(key=lambda p: p.name.lower())
+        return ModelList(players)
+
+    def _seasons_to_index(self, season: int | None) -> list[int]:
+        """Seasons to ensure are indexed: the requested one, or current + all
+        previously indexed seasons when no season is given."""
+        if season is not None:
+            seasons = [season]
+        else:
+            seasons = sorted(self._player_index.seasons(LEAGUE) | {int(season_id()[:4])})
+        for s in seasons:
+            self._ensure_players_indexed(s)
+        return seasons
+
+    def _ensure_players_indexed(self, season: int) -> None:
+        """Populate the player index for a season from stats summaries.
+
+        Skater and goalie season summaries already flow through the response
+        cache, so this is cheap when stats were previously fetched.
+        """
+        if self._player_index.has_season(LEAGUE, season):
+            return
+        entries = [
+            {
+                "player_id": s.player_id,
+                "name": s.name,
+                "team": s.team_abbrev,
+                "position": s.position,
+            }
+            for s in self.skater_stats(season=season)
+        ]
+        entries += [
+            {
+                "player_id": g.player_id,
+                "name": g.name,
+                "team": g.team_abbrev,
+                "position": "G",
+            }
+            for g in self.goalie_stats(season=season)
+        ]
+        self._player_index.upsert(LEAGUE, season, entries)
 
     def sync_schedule(self, season: int | None = None, team: str | None = None) -> int:
         """Bulk-download schedule(s) into the cache. Returns games cached."""

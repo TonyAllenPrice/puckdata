@@ -125,6 +125,32 @@ def play_by_play(league: str = "NHL", game_id: int = 0):
     return _client().play_by_play(game_id=game_id)
 
 
+def find_player(
+    query: str | None = None,
+    *,
+    league: str = "NHL",
+    first: str | None = None,
+    last: str | None = None,
+    team: str | None = None,
+    season: int | None = None,
+    position: str | None = None,
+):
+    """Search players by name. Returns ``Player`` records (deduped by id).
+
+    ``query`` is free text matched token-wise ("mcdavid", "connor mcdavid");
+    ``first``/``last`` filter name parts; ``team`` (triCode), ``position``
+    (C/L/R/D/G), and ``season`` (start year) narrow results. Names are
+    matched accent/punctuation-insensitively, so last names that collide
+    (e.g. the Tkachuks) are disambiguated by the filters. With
+    ``season=None`` all indexed seasons plus the current one are searched.
+    """
+    if league.upper() != "NHL":
+        raise NotImplementedError(f"league {league!r} is not implemented yet")
+    return _client().find_player(
+        query=query, first=first, last=last, team=team, season=season, position=position
+    )
+
+
 def sync(league: str = "NHL", season: int | None = None, team: str | None = None) -> int:
     """Bulk-download a season's schedule into the local cache. Returns count."""
     if league.upper() != "NHL":
