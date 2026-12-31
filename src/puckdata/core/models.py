@@ -143,8 +143,7 @@ class RealtimeSkaterStats:
 
     Covers effort and chance-creation stats not in ``SkaterStats``: hits,
     giveaways, takeaways, blocked shots, missed shots, and empty-net
-    production. Regular season only — the upstream report has no playoff
-    variant. Rate fields are per-60-minutes unless noted.
+    production. Rate fields are per-60-minutes unless noted.
     """
 
     player_id: int

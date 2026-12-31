@@ -299,16 +299,17 @@ class NHLClient(Provider):
         season: int | None = None,
         team: str | None = None,
         position: str | None = None,
+        playoffs: bool = False,
     ) -> ModelList[RealtimeSkaterStats]:
         """Skater realtime stats (hits, giveaways, takeaways, blocked/missed shots).
 
-        ``position`` accepts the same values as ``skater_stats()``. This is
-        regular-season only — the upstream report has no playoff variant.
+        ``position`` accepts the same values as ``skater_stats()``.
+        ``playoffs=True`` returns playoff stat lines.
         """
         codes = self._position_codes(position) if position else [None]
         out: dict[int, RealtimeSkaterStats] = {}
         for code in codes:
-            for s in self._realtime_skater_report(season, team, code):
+            for s in self._realtime_skater_report(season, team, code, playoffs):
                 out[s.player_id] = s
         return ModelList(sorted(out.values(), key=lambda s: (-s.hits, s.player_id)))
 
@@ -645,14 +646,18 @@ class NHLClient(Provider):
         return [self._to_skater_stats(r) for r in rows]
 
     def _realtime_skater_report(
-        self, season: int | None, team: str | None, position_code: str | None
+        self,
+        season: int | None,
+        team: str | None,
+        position_code: str | None,
+        playoffs: bool = False,
     ) -> list[RealtimeSkaterStats]:
         extra: list[str] = []
         if team:
             extra.append(f"franchiseId={self._franchise_id(team)}")
         if position_code:
             extra.append(f'positionCode="{position_code}"')
-        exp = self._season_exp(season, extra or None, game_type=2)
+        exp = self._season_exp(season, extra or None, game_type=3 if playoffs else 2)
         rows = self._stats_report(
             "skater-realtime", "skater/realtime", exp, "hits", self._season_ttl(season)
         )

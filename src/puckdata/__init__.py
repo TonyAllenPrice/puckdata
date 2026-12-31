@@ -138,14 +138,18 @@ def realtime_skater_stats(
     season: int | None = None,
     team: str | None = None,
     position: str | None = None,
+    playoffs: bool = False,
 ):
     """Skater realtime stats: hits, giveaways, takeaways, blocked/missed shots.
 
-    Regular season only — the upstream report has no playoff variant.
+    ``playoffs=True`` returns playoff stat lines (empty until a postseason
+    has games). There is no goalie realtime report upstream.
     """
     if league.upper() != "NHL":
         raise NotImplementedError(f"league {league!r} is not implemented yet")
-    return _client().realtime_skater_stats(season=season, team=team, position=position)
+    return _client().realtime_skater_stats(
+        season=season, team=team, position=position, playoffs=playoffs
+    )
 
 
 def playoff_series(league: str = "NHL", season: int | None = None):

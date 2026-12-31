@@ -86,13 +86,14 @@ variant on stats summaries and game logs.
 ```python
 pd.realtime_skater_stats()                        # hits/takeaways/giveaways
 pd.realtime_skater_stats(team="TOR", position="D")
+pd.realtime_skater_stats(playoffs=True)           # playoff stat lines
 ```
 
 `realtime_skater_stats` covers effort stats not in `skater_stats` — hits,
 giveaways, takeaways, blocked shots, missed shots, shot attempts, and
-empty-net production, with per-60 rates. It is **regular season only**:
-the upstream report has no playoff variant, and there is no goalie
-equivalent.
+empty-net production, with per-60 rates. `playoffs=True` returns playoff
+lines once a postseason has games. There is no goalie realtime report
+upstream.
 
 ### MoneyPuck advanced metrics (NHL)
 
