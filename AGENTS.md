@@ -56,6 +56,8 @@ src/puckdata/
   tuneable instead.
 - **No network in tests**: all tests must run against recorded fixtures in
   `tests/fixtures/` via `httpx.MockTransport`. See `tests/conftest.py`.
+- **Branching**: main branch is protected. All changes are commited to agent-named branches 
+  and go through PRs with at least one human approval. CI runs tests and linters.
 
 ## Conventions
 
