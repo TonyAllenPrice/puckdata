@@ -1,0 +1,216 @@
+"""Canonical hockey models returned by puckdata.
+
+All models are dataclasses. Use ``to_dataframe()`` (requires the ``dataframe``
+extra: ``pip install puckdata[dataframe]``) to convert a list of models to a
+pandas DataFrame.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from typing import Any
+
+
+def to_dataframe(items: list[Any]) -> Any:
+    """Convert a list of dataclass instances to a pandas DataFrame."""
+    try:
+        import pandas as pd
+    except ImportError as exc:
+        raise ImportError(
+            "pandas is required for to_dataframe(); install with `pip install puckdata[dataframe]`"
+        ) from exc
+    if not items:
+        return pd.DataFrame()
+    return pd.DataFrame([asdict(i) for i in items])
+
+
+class ModelList(list[Any]):
+    """A list of puckdata models with a ``.to_dataframe()`` convenience method.
+
+    All puckdata functions return this type, so ``pd.standings().to_dataframe()``
+    works directly.
+    """
+
+    def to_dataframe(self) -> Any:
+        return to_dataframe(list(self))
+
+
+@dataclass
+class Team:
+    id: int
+    name: str
+    abbrev: str
+    location: str = ""
+    division: str = ""
+    conference: str = ""
+    logo: str = ""
+    franchise_id: int | None = None
+    raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+
+
+@dataclass
+class GameTeam:
+    id: int
+    name: str
+    abbrev: str
+    score: int | None = None
+    sog: int | None = None  # shots on goal
+    logo: str = ""
+
+
+@dataclass
+class Game:
+    id: int
+    game_date: str  # ISO 8601 UTC
+    game_type: int  # 1=preseason, 2=regular, 3=playoffs (NHL convention)
+    state: str  # OFF / LIVE / FINAL
+    venue: str = ""
+    home: GameTeam | None = None
+    away: GameTeam | None = None
+    raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+
+
+@dataclass
+class Standing:
+    team_id: int
+    team_name: str
+    team_abbrev: str
+    games_played: int
+    wins: int
+    losses: int
+    ot_losses: int
+    points: int
+    division_rank: int | None = None
+    conference_rank: int | None = None
+    raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+
+
+@dataclass
+class Player:
+    id: int
+    name: str
+    position: str = ""
+    team_id: int | None = None
+    team_abbrev: str = ""
+    shoots_catches: str = ""
+    sweater_number: int | None = None
+    headshot: str = ""
+    raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+
+
+@dataclass
+class SkaterStats:
+    player_id: int
+    name: str
+    team_abbrev: str
+    position: str
+    games_played: int
+    goals: int
+    assists: int
+    points: int
+    plus_minus: int
+    penalty_minutes: int
+    shots: int
+    shooting_pct: float | None
+    power_play_goals: int
+    power_play_points: int
+    short_handed_goals: int
+    short_handed_points: int
+    game_winning_goals: int
+    ev_goals: int
+    ev_points: int
+    faceoff_win_pct: float | None
+    time_on_ice_per_game: float | None
+    raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+
+
+@dataclass
+class GoalieStats:
+    player_id: int
+    name: str
+    team_abbrev: str
+    games_played: int
+    games_started: int
+    wins: int
+    losses: int
+    ot_losses: int
+    ties: int
+    goals_against: int
+    goals_against_average: float | None
+    saves: int
+    shots_against: int
+    save_pct: float | None
+    shutouts: int
+    penalty_minutes: int
+    time_on_ice: float | None
+    raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+
+
+@dataclass
+class GameLogEntry:
+    game_id: int
+    game_date: str
+    team_abbrev: str
+    opponent_abbrev: str
+    home_road: str
+    goals: int
+    assists: int
+    points: int
+    plus_minus: int
+    shots: int
+    toi: str
+    pim: int
+    power_play_goals: int
+    power_play_points: int
+    game_winning_goals: int
+    ot_goals: int
+    short_handed_goals: int
+    short_handed_points: int
+    raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+
+
+@dataclass
+class BoxScorePlayer:
+    player_id: int
+    name: str
+    position: str
+    sweater_number: int | None
+    toi: str
+    sog: int | None
+    goals: int
+    assists: int
+    points: int
+    pim: int
+    hits: int
+    blocked_shots: int
+    giveaways: int
+    takeaways: int
+    plus_minus: int
+    power_play_goals: int
+    shots_against: int
+    saves: int
+    goals_against: int
+    starter: bool
+    raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+
+
+@dataclass
+class BoxScore:
+    game_id: int
+    home: ModelList[BoxScorePlayer]
+    away: ModelList[BoxScorePlayer]
+
+
+@dataclass
+class Play:
+    event_id: int
+    period: int
+    period_type: str
+    time_in_period: str
+    time_remaining: str
+    type_code: int
+    type_desc_key: str
+    situation_code: str
+    sort_order: int
+    details: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+    raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)

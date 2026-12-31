@@ -1,0 +1,117 @@
+"""puckdata: multi-league hockey data with local caching."""
+
+from pathlib import Path
+
+from puckdata import config
+from puckdata.config import Settings
+from puckdata.nhl import NHLClient
+
+__version__ = "0.1.0"
+
+_nhl: NHLClient | None = None
+
+
+def _client() -> NHLClient:
+    global _nhl
+    if _nhl is None:
+        _nhl = NHLClient()
+    return _nhl
+
+
+def configure(**kwargs: object) -> Settings:
+    """Update global settings (cache_dir, min_request_interval, offline, ...)."""
+    return config.update(**kwargs)  # type: ignore[arg-type]
+
+
+def cache_dir() -> Path:
+    return config.settings().cache_dir
+
+
+def teams(league: str = "NHL", season: int | None = None, include_defunct: bool = False):
+    """Teams for a league/season.
+
+    By default only teams active in that season are returned; pass
+    ``include_defunct=True`` for every franchise the source knows about.
+    """
+    if league.upper() != "NHL":
+        raise NotImplementedError(f"league {league!r} is not implemented yet")
+    return _client().teams(season=season, include_defunct=include_defunct)
+
+
+def standings(league: str = "NHL", season: int | None = None):
+    if league.upper() != "NHL":
+        raise NotImplementedError(f"league {league!r} is not implemented yet")
+    return _client().standings(season=season)
+
+
+def schedule(league: str = "NHL", season: int | None = None, team: str | None = None):
+    """Season schedule for the whole league or a single team (triCode)."""
+    if league.upper() != "NHL":
+        raise NotImplementedError(f"league {league!r} is not implemented yet")
+    return _client().schedule(season=season, team=team)
+
+
+def games(
+    league: str = "NHL",
+    date: str | None = None,
+    start: str | None = None,
+    end: str | None = None,
+):
+    """Games on a date or date range (start/end YYYY-MM-DD, inclusive)."""
+    if league.upper() != "NHL":
+        raise NotImplementedError(f"league {league!r} is not implemented yet")
+    return _client().games(date=date, start=start, end=end)
+
+
+def roster(league: str = "NHL", team: str | None = None, season: int | None = None):
+    """Rosters for a team (triCode) or all active teams."""
+    if league.upper() != "NHL":
+        raise NotImplementedError(f"league {league!r} is not implemented yet")
+    return _client().roster(team=team, season=season)
+
+
+def skater_stats(
+    league: str = "NHL",
+    season: int | None = None,
+    team: str | None = None,
+    position: str | None = None,
+):
+    """Skater season stats. position: C/L/R/D, F/forward, or 'skater'."""
+    if league.upper() != "NHL":
+        raise NotImplementedError(f"league {league!r} is not implemented yet")
+    return _client().skater_stats(season=season, team=team, position=position)
+
+
+def goalie_stats(league: str = "NHL", season: int | None = None, team: str | None = None):
+    """Goalie season stats."""
+    if league.upper() != "NHL":
+        raise NotImplementedError(f"league {league!r} is not implemented yet")
+    return _client().goalie_stats(season=season, team=team)
+
+
+def player_game_log(league: str = "NHL", player_id: int = 0, season: int | None = None):
+    """A player's game-by-game log for a season."""
+    if league.upper() != "NHL":
+        raise NotImplementedError(f"league {league!r} is not implemented yet")
+    return _client().player_game_log(player_id=player_id, season=season)
+
+
+def box_score(league: str = "NHL", game_id: int = 0):
+    """Box score for a game id (from games()/schedule())."""
+    if league.upper() != "NHL":
+        raise NotImplementedError(f"league {league!r} is not implemented yet")
+    return _client().box_score(game_id=game_id)
+
+
+def play_by_play(league: str = "NHL", game_id: int = 0):
+    """Play-by-play for a game id."""
+    if league.upper() != "NHL":
+        raise NotImplementedError(f"league {league!r} is not implemented yet")
+    return _client().play_by_play(game_id=game_id)
+
+
+def sync(league: str = "NHL", season: int | None = None, team: str | None = None) -> int:
+    """Bulk-download a season's schedule into the local cache. Returns count."""
+    if league.upper() != "NHL":
+        raise NotImplementedError(f"league {league!r} is not implemented yet")
+    return _client().sync_schedule(season=season, team=team)

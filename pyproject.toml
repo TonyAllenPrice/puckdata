@@ -1,9 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
 [project]
 name = "puckdata"
 version = "0.1.0"
-description = "Add your description here"
+description = "Multi-league hockey data library with local caching"
 readme = "README.md"
 requires-python = ">=3.13"
+license = "MIT"
 dependencies = [
     "httpx>=0.28.1",
 ]
+
+[project.optional-dependencies]
+dataframe = ["pandas>=2.2"]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.8",
+    "pandas>=2.2",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/puckdata"]
+
+[tool.ruff]
+src = ["src"]
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
