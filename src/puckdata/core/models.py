@@ -138,6 +138,42 @@ class SkaterStats:
 
 
 @dataclass
+class RealtimeSkaterStats:
+    """Realtime/advanced counting stats for a skater (NHL "realtime" report).
+
+    Covers effort and chance-creation stats not in ``SkaterStats``: hits,
+    giveaways, takeaways, blocked shots, missed shots, and empty-net
+    production. Regular season only — the upstream report has no playoff
+    variant. Rate fields are per-60-minutes unless noted.
+    """
+
+    player_id: int
+    name: str
+    team_abbrev: str
+    position: str
+    games_played: int
+    hits: int
+    hits_per_60: float | None
+    giveaways: int
+    giveaways_per_60: float | None
+    takeaways: int
+    takeaways_per_60: float | None
+    blocked_shots: int
+    blocked_shots_per_60: float | None
+    shot_attempts_blocked: int
+    total_shot_attempts: int
+    missed_shots: int
+    empty_net_goals: int
+    empty_net_assists: int
+    empty_net_points: int
+    first_goals: int
+    ot_goals: int
+    time_on_ice_per_game: float | None
+    shoots_catches: str = ""
+    raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+
+
+@dataclass
 class GoalieStats:
     """Season stat line for a goalie."""
 

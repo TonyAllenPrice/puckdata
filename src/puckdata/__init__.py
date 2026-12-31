@@ -133,6 +133,21 @@ def play_by_play(league: str = "NHL", game_id: int = 0):
     return _client().play_by_play(game_id=game_id)
 
 
+def realtime_skater_stats(
+    league: str = "NHL",
+    season: int | None = None,
+    team: str | None = None,
+    position: str | None = None,
+):
+    """Skater realtime stats: hits, giveaways, takeaways, blocked/missed shots.
+
+    Regular season only — the upstream report has no playoff variant.
+    """
+    if league.upper() != "NHL":
+        raise NotImplementedError(f"league {league!r} is not implemented yet")
+    return _client().realtime_skater_stats(season=season, team=team, position=position)
+
+
 def playoff_series(league: str = "NHL", season: int | None = None):
     """Playoff series for a season, flattened across rounds.
 
