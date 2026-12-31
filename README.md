@@ -81,6 +81,19 @@ full team names and seed ranks. `series` is the NHL series letter ("A",
 "B", ...). `playoffs=True` swaps `gameTypeId`/`gameType` to the playoff
 variant on stats summaries and game logs.
 
+### Realtime stats
+
+```python
+pd.realtime_skater_stats()                        # hits/takeaways/giveaways
+pd.realtime_skater_stats(team="TOR", position="D")
+```
+
+`realtime_skater_stats` covers effort stats not in `skater_stats` — hits,
+giveaways, takeaways, blocked shots, missed shots, shot attempts, and
+empty-net production, with per-60 rates. It is **regular season only**:
+the upstream report has no playoff variant, and there is no goalie
+equivalent.
+
 ### MoneyPuck advanced metrics (NHL)
 
 MoneyPuck provides expected-goals and possession-style metrics (xG, Corsi,

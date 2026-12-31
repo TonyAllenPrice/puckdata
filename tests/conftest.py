@@ -53,6 +53,8 @@ def _route(path: str) -> tuple[int, Any]:
     elif path.startswith("/stats/rest/en/"):
         if path.endswith("/skater/summary"):
             return 200, _load("skater-summary")
+        if path.endswith("/skater/realtime"):
+            return 200, _load("skater-realtime")
         if path.endswith("/goalie/summary"):
             return 200, _load("goalie-summary")
         if path.endswith("/team"):
