@@ -16,6 +16,8 @@ import pytest
 from puckdata.config import Settings
 from puckdata.core.cache import Cache
 from puckdata.core.http import HttpClient
+from puckdata.moneypuck.client import BASE as MP_BASE
+from puckdata.moneypuck.client import MoneyPuckClient
 from puckdata.nhl.client import STATS_BASE, WEB_BASE, NHLClient
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -74,6 +76,46 @@ def nhl(tmp_path):
             STATS_BASE,
             settings,
             client=httpx.Client(transport=transport, base_url=STATS_BASE),
+        ),
+    )
+    return client, calls
+
+
+_MP_CSV = {
+    ("regular", "skaters"): "moneypuck-skaters.csv",
+    ("regular", "goalies"): "moneypuck-goalies.csv",
+    ("playoffs", "skaters"): "moneypuck-playoff-skaters.csv",
+    ("playoffs", "goalies"): "moneypuck-playoff-goalies.csv",
+}
+
+
+@pytest.fixture
+def moneypuck(tmp_path):
+    """(MoneyPuckClient, calls) backed entirely by CSV fixtures."""
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        parts = request.url.path.rstrip("/").split("/")
+        # .../seasonSummary/{season}/{regular|playoffs}/{skaters|goalies}.csv
+        if len(parts) >= 3 and parts[-1].endswith(".csv"):
+            key = (parts[-2], parts[-1].removesuffix(".csv"))
+            name = _MP_CSV.get(key)
+            if name:
+                return httpx.Response(
+                    200,
+                    text=(FIXTURES / name).read_text(),
+                    headers={"content-type": "text/csv"},
+                )
+        return httpx.Response(404, text="no fixture")
+
+    settings = Settings(cache_dir=tmp_path, min_request_interval=0, retries=0)
+    transport = httpx.MockTransport(handler)
+    client = MoneyPuckClient(
+        settings=settings,
+        cache=Cache(settings),
+        http=HttpClient(
+            MP_BASE, settings, client=httpx.Client(transport=transport, base_url=MP_BASE)
         ),
     )
     return client, calls
