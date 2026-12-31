@@ -155,6 +155,17 @@ def test_series_schedule(nhl):
     assert g.game_type == 3
 
 
+def test_realtime_skater_stats(nhl):
+    client, _ = nhl
+    stats = client.realtime_skater_stats()
+    assert len(stats) == 3
+    s = stats[0]
+    assert s.name == "Martin Pospisil"
+    assert s.hits == 193 and s.hits_per_60 > 0
+    assert s.takeaways == 13 and s.giveaways == 21
+    assert s.blocked_shots == 16 and s.missed_shots == 24
+
+
 def test_playoff_stats(nhl):
     client, _ = nhl
     stats = client.skater_stats(playoffs=True)

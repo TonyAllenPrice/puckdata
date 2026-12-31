@@ -28,6 +28,7 @@ from puckdata.core.models import (
     Play,
     Player,
     PlayoffSeries,
+    RealtimeSkaterStats,
     SeriesTeam,
     SkaterStats,
     Standing,
@@ -292,6 +293,25 @@ class NHLClient(Provider):
     ) -> ModelList[GoalieStats]:
         """Goalie season stats. ``playoffs=True`` returns playoff stat lines."""
         return self._goalie_report(season, team, playoffs)
+
+    def realtime_skater_stats(
+        self,
+        season: int | None = None,
+        team: str | None = None,
+        position: str | None = None,
+        playoffs: bool = False,
+    ) -> ModelList[RealtimeSkaterStats]:
+        """Skater realtime stats (hits, giveaways, takeaways, blocked/missed shots).
+
+        ``position`` accepts the same values as ``skater_stats()``.
+        ``playoffs=True`` returns playoff stat lines.
+        """
+        codes = self._position_codes(position) if position else [None]
+        out: dict[int, RealtimeSkaterStats] = {}
+        for code in codes:
+            for s in self._realtime_skater_report(season, team, code, playoffs):
+                out[s.player_id] = s
+        return ModelList(sorted(out.values(), key=lambda s: (-s.hits, s.player_id)))
 
     def player_game_log(
         self, player_id: int, season: int | None = None, playoffs: bool = False
@@ -625,6 +645,24 @@ class NHLClient(Provider):
         )
         return [self._to_skater_stats(r) for r in rows]
 
+    def _realtime_skater_report(
+        self,
+        season: int | None,
+        team: str | None,
+        position_code: str | None,
+        playoffs: bool = False,
+    ) -> list[RealtimeSkaterStats]:
+        extra: list[str] = []
+        if team:
+            extra.append(f"franchiseId={self._franchise_id(team)}")
+        if position_code:
+            extra.append(f'positionCode="{position_code}"')
+        exp = self._season_exp(season, extra or None, game_type=3 if playoffs else 2)
+        rows = self._stats_report(
+            "skater-realtime", "skater/realtime", exp, "hits", self._season_ttl(season)
+        )
+        return [self._to_realtime_skater_stats(r) for r in rows]
+
     def _goalie_report(
         self, season: int | None, team: str | None, playoffs: bool = False
     ) -> ModelList[GoalieStats]:
@@ -756,6 +794,35 @@ class NHLClient(Provider):
             ev_points=cls._i(r.get("evPoints")),
             faceoff_win_pct=cls._f(r.get("faceoffWinPct")),
             time_on_ice_per_game=cls._f(r.get("timeOnIcePerGame")),
+            raw=r,
+        )
+
+    @classmethod
+    def _to_realtime_skater_stats(cls, r: dict[str, Any]) -> RealtimeSkaterStats:
+        return RealtimeSkaterStats(
+            player_id=int(r["playerId"]),
+            name=r.get("skaterFullName", ""),
+            team_abbrev=r.get("teamAbbrevs", ""),
+            position=r.get("positionCode", ""),
+            games_played=cls._i(r.get("gamesPlayed")),
+            hits=cls._i(r.get("hits")),
+            hits_per_60=cls._f(r.get("hitsPer60")),
+            giveaways=cls._i(r.get("giveaways")),
+            giveaways_per_60=cls._f(r.get("giveawaysPer60")),
+            takeaways=cls._i(r.get("takeaways")),
+            takeaways_per_60=cls._f(r.get("takeawaysPer60")),
+            blocked_shots=cls._i(r.get("blockedShots")),
+            blocked_shots_per_60=cls._f(r.get("blockedShotsPer60")),
+            shot_attempts_blocked=cls._i(r.get("shotAttemptsBlocked")),
+            total_shot_attempts=cls._i(r.get("totalShotAttempts")),
+            missed_shots=cls._i(r.get("missedShots")),
+            empty_net_goals=cls._i(r.get("emptyNetGoals")),
+            empty_net_assists=cls._i(r.get("emptyNetAssists")),
+            empty_net_points=cls._i(r.get("emptyNetPoints")),
+            first_goals=cls._i(r.get("firstGoals")),
+            ot_goals=cls._i(r.get("otGoals")),
+            time_on_ice_per_game=cls._f(r.get("timeOnIcePerGame")),
+            shoots_catches=r.get("shootsCatches", ""),
             raw=r,
         )
 
