@@ -303,6 +303,36 @@ class MoneyPuckGoalieStats:
 
 
 @dataclass
+class SeriesTeam:
+    """A team competing in a playoff series (seed info)."""
+
+    id: int
+    abbrev: str
+    name: str = ""
+    wins: int | None = None
+    logo: str = ""
+    raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+
+
+@dataclass
+class PlayoffSeries:
+    """A playoff series between two seeds (first round through final)."""
+
+    series_letter: str  # "A"-"E" style letter
+    round_number: int
+    round_label: str = ""
+    top_seed: SeriesTeam | None = None
+    bottom_seed: SeriesTeam | None = None
+    top_seed_rank: int | None = None
+    bottom_seed_rank: int | None = None
+    needed_to_win: int | None = None
+    winning_team_id: int | None = None
+    losing_team_id: int | None = None
+    series_url: str = ""
+    raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+
+
+@dataclass
 class Play:
     """A single play-by-play event."""
 

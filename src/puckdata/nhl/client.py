@@ -27,6 +27,8 @@ from puckdata.core.models import (
     ModelList,
     Play,
     Player,
+    PlayoffSeries,
+    SeriesTeam,
     SkaterStats,
     Standing,
     Team,
@@ -82,6 +84,9 @@ class NHLClient(Provider):
         "game-log",
         "boxscore",
         "play-by-play",
+        "playoff-series",
+        "playoff-bracket",
+        "playoff-series-schedule",
     }
 
     @classmethod
@@ -269,29 +274,41 @@ class NHLClient(Provider):
         season: int | None = None,
         team: str | None = None,
         position: str | None = None,
+        playoffs: bool = False,
     ) -> ModelList[SkaterStats]:
-        """Skater season stats. ``position`` accepts C/L/R/D (or F/forward for all)."""
+        """Skater season stats. ``position`` accepts C/L/R/D (or F/forward for all).
+
+        ``playoffs=True`` returns playoff stat lines instead of regular season.
+        """
         codes = self._position_codes(position) if position else [None]
         out: dict[int, SkaterStats] = {}
         for code in codes:
-            for s in self._skater_report(season, team, code):
+            for s in self._skater_report(season, team, code, playoffs):
                 out[s.player_id] = s
         return ModelList(sorted(out.values(), key=lambda s: (-s.points, s.player_id)))
 
     def goalie_stats(
-        self, season: int | None = None, team: str | None = None
+        self, season: int | None = None, team: str | None = None, playoffs: bool = False
     ) -> ModelList[GoalieStats]:
-        """Goalie season stats."""
-        return self._goalie_report(season, team)
+        """Goalie season stats. ``playoffs=True`` returns playoff stat lines."""
+        return self._goalie_report(season, team, playoffs)
 
-    def player_game_log(self, player_id: int, season: int | None = None) -> ModelList[GameLogEntry]:
-        """A player's game-by-game log for a season (skater-oriented fields)."""
+    def player_game_log(
+        self, player_id: int, season: int | None = None, playoffs: bool = False
+    ) -> ModelList[GameLogEntry]:
+        """A player's game-by-game log for a season (skater-oriented fields).
+
+        ``playoffs=True`` returns the playoff game log.
+        """
         sid = season_id(season)
+        game_type = 3 if playoffs else 2
         data = self._cached(
             "game-log",
-            {"player": player_id, "season": sid},
+            {"player": player_id, "season": sid, "gameType": game_type},
             self._season_ttl(season),
-            lambda iv: self.web.get_json(f"/player/{player_id}/game-log/{sid}/2", min_interval=iv),
+            lambda iv: self.web.get_json(
+                f"/player/{player_id}/game-log/{sid}/{game_type}", min_interval=iv
+            ),
         )
         return ModelList(self._to_game_log_entry(g) for g in data.get("gameLog", []))
 
@@ -319,6 +336,64 @@ class NHLClient(Provider):
             lambda iv: self.web.get_json(f"/gamecenter/{game_id}/play-by-play", min_interval=iv),
         )
         return ModelList(self._to_play(p) for p in data.get("plays", []))
+
+    def playoff_series(self, season: int | None = None) -> ModelList[PlayoffSeries]:
+        """Playoff series for a season, flattened across rounds.
+
+        Uses the series carousel endpoint; ``series_letter`` runs "A"-"E"
+        roughly in order of play. ``season`` is the start year (e.g. 2025 for
+        the 2025-26 postseason).
+        """
+        sid = season_id(season)
+        data = self._cached(
+            "playoff-series",
+            {"season": sid},
+            self._season_ttl(season),
+            lambda iv: self.web.get_json(f"/playoff-series/carousel/{sid}", min_interval=iv),
+        )
+        out = [
+            self._to_carousel_series(s)
+            for rnd in data.get("rounds", [])
+            for s in rnd.get("series", [])
+        ]
+        return ModelList(sorted(out, key=lambda s: (s.round_number, s.series_letter)))
+
+    def playoff_bracket(self, season: int | None = None) -> ModelList[PlayoffSeries]:
+        """Playoff bracket for a season with full seed/team detail.
+
+        Same ``PlayoffSeries`` model as ``playoff_series`` but sourced from the
+        bracket endpoint, which includes team names and seed ranks. ``season``
+        is the start year; the upstream ``year`` param is the playoff-ending
+        year and is mapped internally.
+        """
+        sid = season_id(season)
+        bracket_year = int(sid[:4]) + 1
+        data = self._cached(
+            "playoff-bracket",
+            {"season": sid},
+            self._season_ttl(season),
+            lambda iv: self.web.get_json(f"/playoff-bracket/{bracket_year}", min_interval=iv),
+        )
+        return ModelList(self._to_bracket_series(s) for s in data.get("series", []))
+
+    def series_schedule(self, season: int | None = None, series: str = "A") -> ModelList[Game]:
+        """Games in one playoff series.
+
+        ``series`` is the series letter ("A", "B", ... — see
+        ``playoff_series()`` for the mapping). Returns ``Game`` objects;
+        team scores populate once games are final.
+        """
+        sid = season_id(season)
+        letter = series.strip().upper()
+        data = self._cached(
+            "playoff-series-schedule",
+            {"season": sid, "series": letter},
+            self._season_ttl(season),
+            lambda iv: self.web.get_json(
+                f"/schedule/playoff-series/{sid}/{letter}", min_interval=iv
+            ),
+        )
+        return ModelList(self._to_playoff_game(g) for g in data.get("games", []))
 
     def find_player(
         self,
@@ -533,22 +608,28 @@ class NHLClient(Provider):
         return mapping[p]
 
     def _skater_report(
-        self, season: int | None, team: str | None, position_code: str | None
+        self,
+        season: int | None,
+        team: str | None,
+        position_code: str | None,
+        playoffs: bool = False,
     ) -> list[SkaterStats]:
         extra: list[str] = []
         if team:
             extra.append(f"franchiseId={self._franchise_id(team)}")
         if position_code:
             extra.append(f'positionCode="{position_code}"')
-        exp = self._season_exp(season, extra or None)
+        exp = self._season_exp(season, extra or None, game_type=3 if playoffs else 2)
         rows = self._stats_report(
             "skater-summary", "skater/summary", exp, "points", self._season_ttl(season)
         )
         return [self._to_skater_stats(r) for r in rows]
 
-    def _goalie_report(self, season: int | None, team: str | None) -> ModelList[GoalieStats]:
+    def _goalie_report(
+        self, season: int | None, team: str | None, playoffs: bool = False
+    ) -> ModelList[GoalieStats]:
         extra = [f"franchiseId={self._franchise_id(team)}"] if team else []
-        exp = self._season_exp(season, extra or None)
+        exp = self._season_exp(season, extra or None, game_type=3 if playoffs else 2)
         rows = self._stats_report(
             "goalie-summary", "goalie/summary", exp, "wins", self._season_ttl(season)
         )
@@ -773,4 +854,79 @@ class NHLClient(Provider):
             sort_order=int(p.get("sortOrder", 0)),
             details=p.get("details", {}),
             raw=p,
+        )
+
+    # -- playoff normalization ---------------------------------------------------
+
+    @classmethod
+    def _to_series_team(
+        cls, t: dict[str, Any] | None, wins: int | None = None
+    ) -> SeriesTeam | None:
+        if not t:
+            return None
+        return SeriesTeam(
+            id=int(t.get("id", 0)),
+            abbrev=t.get("abbrev", ""),
+            name=cls._txt(t.get("name")),
+            wins=t.get("wins", wins),
+            logo=t.get("logo", ""),
+            raw=t,
+        )
+
+    @classmethod
+    def _to_carousel_series(cls, s: dict[str, Any]) -> PlayoffSeries:
+        return PlayoffSeries(
+            series_letter=s.get("seriesLetter", ""),
+            round_number=int(s.get("roundNumber", 0)),
+            round_label=s.get("seriesLabel", ""),
+            top_seed=cls._to_series_team(s.get("topSeed")),
+            bottom_seed=cls._to_series_team(s.get("bottomSeed")),
+            needed_to_win=s.get("neededToWin"),
+            winning_team_id=s.get("winningTeamId"),
+            losing_team_id=s.get("losingTeamId"),
+            series_url=s.get("seriesLink", ""),
+            raw=s,
+        )
+
+    @classmethod
+    def _to_bracket_series(cls, s: dict[str, Any]) -> PlayoffSeries:
+        return PlayoffSeries(
+            series_letter=s.get("seriesLetter", ""),
+            round_number=int(s.get("playoffRound", 0)),
+            round_label=s.get("seriesTitle", ""),
+            top_seed=cls._to_series_team(s.get("topSeedTeam"), s.get("topSeedWins")),
+            bottom_seed=cls._to_series_team(s.get("bottomSeedTeam"), s.get("bottomSeedWins")),
+            top_seed_rank=s.get("topSeedRank"),
+            bottom_seed_rank=s.get("bottomSeedRank"),
+            winning_team_id=s.get("winningTeamId"),
+            losing_team_id=s.get("losingTeamId"),
+            series_url=s.get("seriesUrl", ""),
+            raw=s,
+        )
+
+    @classmethod
+    def _to_playoff_game(cls, g: dict[str, Any]) -> Game:
+        def team(t: dict[str, Any] | None) -> GameTeam | None:
+            if not t:
+                return None
+            name = cls._txt(t.get("name")) or " ".join(
+                x for x in (cls._txt(t.get("placeName")), cls._txt(t.get("commonName"))) if x
+            )
+            return GameTeam(
+                id=int(t.get("id", 0)),
+                name=name,
+                abbrev=t.get("abbrev", ""),
+                score=t.get("score"),
+                logo=t.get("logo", ""),
+            )
+
+        return Game(
+            id=int(g.get("id", 0)),
+            game_date=g.get("startTimeUTC", ""),
+            game_type=int(g.get("gameType", 3)),
+            state=g.get("gameState", "OFF"),
+            venue=cls._txt(g.get("venue")),
+            home=team(g.get("homeTeam")),
+            away=team(g.get("awayTeam")),
+            raw=g,
         )

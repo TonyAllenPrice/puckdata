@@ -121,3 +121,41 @@ def test_offline_serves_cache(tmp_path):
     }
     with __import__("pytest").raises(OfflineCacheMiss):
         client._cached("missing", {}, None, lambda iv: 1 / 0)
+
+
+def test_playoff_series_carousel(nhl):
+    client, _ = nhl
+    series = client.playoff_series(season=2025)
+    assert len(series) == 2
+    s = series[0]
+    assert s.series_letter == "A"
+    assert s.round_number == 1
+    assert s.top_seed.abbrev == "BUF" and s.bottom_seed.abbrev == "BOS"
+    assert s.top_seed.wins == 4
+
+
+def test_playoff_bracket(nhl):
+    client, _ = nhl
+    series = client.playoff_bracket(season=2025)
+    assert len(series) == 2
+    s = series[0]
+    assert s.top_seed.name == "Buffalo Sabres"
+    assert s.top_seed_rank == 1
+    assert s.bottom_seed_rank == 4
+    assert s.top_seed.wins == 4
+
+
+def test_series_schedule(nhl):
+    client, _ = nhl
+    games = client.series_schedule(season=2025, series="A")
+    assert len(games) == 3
+    g = games[0]
+    assert g.home.abbrev == "BUF" and g.home.score == 4
+    assert g.away.abbrev == "BOS" and g.away.score == 3
+    assert g.game_type == 3
+
+
+def test_playoff_stats(nhl):
+    client, _ = nhl
+    stats = client.skater_stats(playoffs=True)
+    assert len(stats) == 4

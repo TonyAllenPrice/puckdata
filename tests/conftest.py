@@ -36,6 +36,12 @@ def _route(path: str) -> tuple[int, Any]:
             return 200, _load("play-by-play")
         if "/player/" in path and "/game-log/" in path:
             return 200, _load("game-log")
+        if path.startswith("/v1/playoff-series/carousel/"):
+            return 200, _load("playoff-carousel")
+        if path.startswith("/v1/playoff-bracket/"):
+            return 200, _load("playoff-bracket")
+        if path.startswith("/v1/schedule/playoff-series/"):
+            return 200, _load("playoff-series-schedule")
         if path.startswith("/v1/standings/"):
             return 200, _load("standings")
         if path.startswith("/v1/score/"):

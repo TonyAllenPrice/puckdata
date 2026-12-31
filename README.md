@@ -63,6 +63,24 @@ cache, so repeat searches are instant. Requires at least one of
 Every function accepts `league="NHL"` (currently the only implemented league;
 PWHL/AHL are planned).
 
+### Playoffs
+
+```python
+pd.skater_stats(playoffs=True)                    # playoff stat lines
+pd.goalie_stats(playoffs=True)
+pd.player_game_log(player_id=8478402, playoffs=True)
+pd.playoff_series(season=2025)                    # series across all rounds
+pd.playoff_bracket(season=2025)                   # bracket with seeds/ranks
+pd.series_schedule(season=2025, series="A")       # games in one series
+```
+
+`season` is the start year (e.g. `2025` for the 2025-26 postseason).
+`playoff_series` returns `PlayoffSeries` records with seed teams, series
+wins, `needed_to_win`, and round/series labels; `playoff_bracket` adds
+full team names and seed ranks. `series` is the NHL series letter ("A",
+"B", ...). `playoffs=True` swaps `gameTypeId`/`gameType` to the playoff
+variant on stats summaries and game logs.
+
 ### MoneyPuck advanced metrics (NHL)
 
 MoneyPuck provides expected-goals and possession-style metrics (xG, Corsi,

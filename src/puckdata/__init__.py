@@ -90,25 +90,33 @@ def skater_stats(
     season: int | None = None,
     team: str | None = None,
     position: str | None = None,
+    playoffs: bool = False,
 ):
-    """Skater season stats. position: C/L/R/D, F/forward, or 'skater'."""
+    """Skater season stats. position: C/L/R/D, F/forward, or 'skater'.
+
+    ``playoffs=True`` returns playoff stat lines instead of regular season.
+    """
     if league.upper() != "NHL":
         raise NotImplementedError(f"league {league!r} is not implemented yet")
-    return _client().skater_stats(season=season, team=team, position=position)
+    return _client().skater_stats(season=season, team=team, position=position, playoffs=playoffs)
 
 
-def goalie_stats(league: str = "NHL", season: int | None = None, team: str | None = None):
-    """Goalie season stats."""
+def goalie_stats(
+    league: str = "NHL", season: int | None = None, team: str | None = None, playoffs: bool = False
+):
+    """Goalie season stats. ``playoffs=True`` returns playoff stat lines."""
     if league.upper() != "NHL":
         raise NotImplementedError(f"league {league!r} is not implemented yet")
-    return _client().goalie_stats(season=season, team=team)
+    return _client().goalie_stats(season=season, team=team, playoffs=playoffs)
 
 
-def player_game_log(league: str = "NHL", player_id: int = 0, season: int | None = None):
-    """A player's game-by-game log for a season."""
+def player_game_log(
+    league: str = "NHL", player_id: int = 0, season: int | None = None, playoffs: bool = False
+):
+    """A player's game-by-game log for a season. ``playoffs=True`` for playoffs."""
     if league.upper() != "NHL":
         raise NotImplementedError(f"league {league!r} is not implemented yet")
-    return _client().player_game_log(player_id=player_id, season=season)
+    return _client().player_game_log(player_id=player_id, season=season, playoffs=playoffs)
 
 
 def box_score(league: str = "NHL", game_id: int = 0):
@@ -123,6 +131,34 @@ def play_by_play(league: str = "NHL", game_id: int = 0):
     if league.upper() != "NHL":
         raise NotImplementedError(f"league {league!r} is not implemented yet")
     return _client().play_by_play(game_id=game_id)
+
+
+def playoff_series(league: str = "NHL", season: int | None = None):
+    """Playoff series for a season, flattened across rounds.
+
+    ``season`` is the start year (e.g. 2025 for the 2025-26 postseason).
+    Returns ``PlayoffSeries`` records sorted by round then series letter.
+    """
+    if league.upper() != "NHL":
+        raise NotImplementedError(f"league {league!r} is not implemented yet")
+    return _client().playoff_series(season=season)
+
+
+def playoff_bracket(league: str = "NHL", season: int | None = None):
+    """Playoff bracket for a season with full seed/team detail.
+
+    Same model as ``playoff_series`` but includes team names and seed ranks.
+    """
+    if league.upper() != "NHL":
+        raise NotImplementedError(f"league {league!r} is not implemented yet")
+    return _client().playoff_bracket(season=season)
+
+
+def series_schedule(league: str = "NHL", season: int | None = None, series: str = "A"):
+    """Games in one playoff series (``series`` is the letter, e.g. "A")."""
+    if league.upper() != "NHL":
+        raise NotImplementedError(f"league {league!r} is not implemented yet")
+    return _client().series_schedule(season=season, series=series)
 
 
 def find_player(
