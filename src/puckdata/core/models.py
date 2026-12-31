@@ -222,6 +222,86 @@ class BoxScore:
 
 
 @dataclass
+class MoneyPuckSkaterStats:
+    """Advanced skater stats for a season (MoneyPuck provider, NHL only).
+
+    Percentages (``corsi_pct``, ``fenwick_pct``, ``xgoals_pct``) are 0-1
+    fractions measuring the player's on-ice team rates. ``player_id`` matches
+    the NHL player id.
+    """
+
+    player_id: int
+    season: int
+    name: str
+    team: str
+    position: str
+    situation: str  # "all", "5on5", "4on5", "5on4", "other"
+    games_played: int
+    icetime: float | None  # seconds
+    goals: int
+    assists: int
+    points: int
+    x_goals: float | None  # individual expected goals (I_F_xGoals)
+    shots_on_goal: int
+    high_danger_shots: int
+    high_danger_x_goals: float | None
+    high_danger_goals: int
+    corsi_pct: float | None
+    fenwick_pct: float | None
+    xgoals_pct: float | None
+    hits: int
+    takeaways: int
+    giveaways: int
+    faceoffs_won: int
+    faceoffs_lost: int
+    faceoff_win_pct: float | None
+    raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+
+
+@dataclass
+class MoneyPuckGoalieStats:
+    """Advanced goalie stats for a season (MoneyPuck provider, NHL only).
+
+    ``shots_against`` is shots on goal faced (upstream ``ongoal``);
+    ``save_pct`` is derived as ``(shots_against - goals_against) /
+    shots_against`` and does not account for empty-net situations.
+    ``player_id`` matches the NHL player id.
+    """
+
+    player_id: int
+    season: int
+    name: str
+    team: str
+    position: str
+    situation: str
+    games_played: int
+    icetime: float | None  # seconds
+    x_goals: float | None  # goals expected against
+    goals_against: int
+    shots_against: int
+    save_pct: float | None
+    unblocked_shot_attempts: int
+    rebounds: int
+    x_rebounds: int
+    x_on_goal: float | None
+    x_play_stopped: float | None
+    play_stopped: int
+    low_danger_shots: int
+    medium_danger_shots: int
+    high_danger_shots: int
+    low_danger_x_goals: float | None
+    medium_danger_x_goals: float | None
+    high_danger_x_goals: float | None
+    low_danger_goals: int
+    medium_danger_goals: int
+    high_danger_goals: int
+    blocked_shot_attempts: int
+    penalty_minutes: int
+    penalties: int
+    raw: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+
+
+@dataclass
 class Play:
     """A single play-by-play event."""
 

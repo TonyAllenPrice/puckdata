@@ -4,11 +4,13 @@ from pathlib import Path
 
 from puckdata import config
 from puckdata.config import Settings
+from puckdata.moneypuck import MoneyPuckClient
 from puckdata.nhl import NHLClient
 
 __version__ = "0.1.0"
 
 _nhl: NHLClient | None = None
+_moneypuck: MoneyPuckClient | None = None
 
 
 def _client() -> NHLClient:
@@ -16,6 +18,13 @@ def _client() -> NHLClient:
     if _nhl is None:
         _nhl = NHLClient()
     return _nhl
+
+
+def _mp_client() -> MoneyPuckClient:
+    global _moneypuck
+    if _moneypuck is None:
+        _moneypuck = MoneyPuckClient()
+    return _moneypuck
 
 
 def configure(**kwargs: object) -> Settings:
@@ -121,3 +130,38 @@ def sync(league: str = "NHL", season: int | None = None, team: str | None = None
     if league.upper() != "NHL":
         raise NotImplementedError(f"league {league!r} is not implemented yet")
     return _client().sync_schedule(season=season, team=team)
+
+
+def moneypuck_skater_stats(
+    season: int | None = None,
+    team: str | None = None,
+    position: str | None = None,
+    playoffs: bool = False,
+    situation: str = "all",
+):
+    """MoneyPuck advanced skater stats (xG, Corsi, Fenwick, high-danger).
+
+    NHL-only provider; ``player_id`` joins to NHL player ids. MoneyPuck data
+    is free for non-commercial use with attribution — see
+    https://moneypuck.com/about. ``season`` is the start year (e.g. 2025 for
+    2025-26); ``situation`` is "all" (default), "5on5", "4on5", "5on4", or
+    "other"; ``playoffs=True`` selects playoff stats.
+    """
+    return _mp_client().skater_stats(
+        season=season, team=team, position=position, playoffs=playoffs, situation=situation
+    )
+
+
+def moneypuck_goalie_stats(
+    season: int | None = None,
+    team: str | None = None,
+    playoffs: bool = False,
+    situation: str = "all",
+):
+    """MoneyPuck advanced goalie stats (xG against, danger splits, save pct).
+
+    Same parameters as ``moneypuck_skater_stats`` (minus ``position``).
+    """
+    return _mp_client().goalie_stats(
+        season=season, team=team, playoffs=playoffs, situation=situation
+    )

@@ -11,13 +11,11 @@ can evolve without refetching.
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Callable
 from typing import Any, ClassVar
 
 from puckdata.config import Settings
-from puckdata.config import settings as get_settings
 from puckdata.core.cache import TTL_DAILY, TTL_HOURLY, TTL_LIVE, TTL_PERMANENT, Cache
-from puckdata.core.errors import FetchError, OfflineCacheMiss
+from puckdata.core.errors import FetchError
 from puckdata.core.http import HttpClient
 from puckdata.core.models import (
     BoxScore,
@@ -33,6 +31,8 @@ from puckdata.core.models import (
     Standing,
     Team,
 )
+from puckdata.core.provider import Provider
+from puckdata.core.seasons import season_id
 
 WEB_BASE = "https://api-web.nhle.com/v1"
 STATS_BASE = "https://api.nhle.com/stats/rest/en"
@@ -46,15 +46,9 @@ DEFAULT_MIN_INTERVAL = {
 }
 
 
-def season_id(season: int | None = None) -> str:
-    """Convert a season start year (e.g. 2025) to the NHL season id (20252025)."""
-    if season is None:
-        today = dt.date.today()
-        season = today.year if today.month >= 9 else today.year - 1
-    return f"{season}{season + 1}"
+class NHLClient(Provider):
+    LEAGUE = "NHL"
 
-
-class NHLClient:
     def __init__(
         self,
         settings: Settings | None = None,
@@ -62,13 +56,7 @@ class NHLClient:
         web: HttpClient | None = None,
         stats: HttpClient | None = None,
     ) -> None:
-        self.settings = settings or get_settings()
-        if cache is not None:
-            self.cache = cache
-        elif self.settings.use_cache:
-            self.cache = Cache(self.settings)
-        else:
-            self.cache = None  # created lazily if use_cache is enabled later
+        super().__init__(settings, cache, default_min_interval=DEFAULT_MIN_INTERVAL)
         self.web = web or HttpClient(WEB_BASE, self.settings)
         self.stats = stats or HttpClient(STATS_BASE, self.settings)
         # In-memory memoization: derived lookups (team lists, active abbrevs)
@@ -76,47 +64,6 @@ class NHLClient:
         # The module-level client is a singleton, so this is effectively global.
         self._all_teams_memo: list[Team] | None = None
         self._teams_memo: dict[tuple[int, bool], ModelList[Team]] = {}
-
-    # -- cached fetch helper -------------------------------------------------
-
-    def _min_interval(self, resource: str) -> float | None:
-        """Resolve the request interval for a resource.
-
-        User config (``rate_limits``) wins, then built-in defaults, then the
-        global ``min_request_interval``.
-        """
-        if resource in self.settings.rate_limits:
-            return self.settings.rate_limits[resource]
-        if self.settings.min_request_interval <= 0:
-            return None  # throttling disabled globally
-        return DEFAULT_MIN_INTERVAL.get(resource)
-
-    def _cached(
-        self,
-        resource: str,
-        params: dict[str, Any],
-        ttl: float | None,
-        fetcher: Callable[[float | None], Any],
-    ) -> Any:
-        store = self._store() if self.settings.use_cache else None
-        if store is not None:
-            entry = store.get(LEAGUE, resource, params, ttl)
-            if entry is not None:
-                return entry.payload
-        if self.settings.offline:
-            if store is None:
-                raise OfflineCacheMiss("offline=True requires use_cache=True")
-            return store.require(LEAGUE, resource, params, ttl).payload
-        payload = fetcher(self._min_interval(resource))
-        if store is not None:
-            store.set(LEAGUE, resource, params, payload, ttl, source=self._source(resource))
-        return payload
-
-    def _store(self) -> Cache:
-        """Lazily create the SQLite cache (skipped entirely when use_cache=False)."""
-        if self.cache is None:
-            self.cache = Cache(self.settings)
-        return self.cache
 
     @staticmethod
     def _rows(payload: Any) -> list[dict[str, Any]]:

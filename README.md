@@ -47,6 +47,26 @@ pd.play_by_play(game_id=2026020626)            # play-by-play
 Every function accepts `league="NHL"` (currently the only implemented league;
 PWHL/AHL are planned).
 
+### MoneyPuck advanced metrics (NHL)
+
+MoneyPuck provides expected-goals and possession-style metrics (xG, Corsi,
+Fenwick, high-danger chances) as public CSV downloads. It's a separate
+optional provider: free for **non-commercial use with attribution** — see
+https://moneypuck.com/about.
+
+```python
+pd.moneypuck_skater_stats()                          # all skaters, current season
+pd.moneypuck_skater_stats(season=2025, team="EDM")   # Oilers, 2025-26
+pd.moneypuck_skater_stats(situation="5on5")          # even-strength only
+pd.moneypuck_skater_stats(playoffs=True)             # playoff stats
+pd.moneypuck_goalie_stats(team="TBL")
+```
+
+`player_id` values match NHL player ids, so rows join directly to
+`pd.skater_stats()`/`pd.player_game_log()`. Percentages are 0-1 fractions of
+on-ice team rates. `situation` accepts `"all"` (default), `"5on5"`, `"4on5"`,
+`"5on4"`, or `"other"`.
+
 ### Bulk season sync
 
 ```python
@@ -93,8 +113,10 @@ Offline mode serves cached data even past its freshness window, and raises
 ## Data sources
 
 - **NHL**: `api-web.nhle.com` (schedules, scores, standings) and
-  `api.nhle.com/stats` (team metadata). Unofficial endpoints — no key
-  required, but undocumented; all responses are cached aggressively.
+  `api.nhle.com/stats` (team metadata, player stats). Unofficial endpoints —
+  no key required, but undocumented; all responses are cached aggressively.
+- **MoneyPuck** *(NHL advanced metrics)*: public CSV downloads from
+  moneypuck.com. Non-commercial use with attribution.
 - **PWHL** *(planned)*: HockeyTech feed + Firebase live data.
 - **AHL** *(planned)*: HockeyTech feed.
 
