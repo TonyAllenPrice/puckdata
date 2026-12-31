@@ -102,6 +102,7 @@ class Player:
     position: str = ""
     team_id: int | None = None
     team_abbrev: str = ""
+    season: int | None = None  # season start year, when known (e.g. from find_player)
     shoots_catches: str = ""
     sweater_number: int | None = None
     headshot: str = ""

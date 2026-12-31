@@ -44,6 +44,22 @@ pd.play_by_play(game_id=2026020626)            # play-by-play
 `position` accepts `C`, `L`, `RW`, `D`, `F`/`forward` (all forwards), or
 `skater` (everyone). Player ids come from rosters, stats, or box scores.
 
+### Finding players by name
+
+```python
+pd.find_player("mcdavid")                          # free-text, token-wise
+pd.find_player(last="tkachuk")                     # both Tkachuks
+pd.find_player(last="tkachuk", first="brady", team="OTT")  # disambiguate
+pd.find_player("stutzle")                          # accents ignored
+```
+
+`find_player` returns deduplicated `Player` records sorted by name. Filters:
+`first`, `last`, `team` (triCode), `position` (C/L/R/D/G), `season` (start
+year; default searches all indexed seasons plus the current one). The name
+index is built lazily from season stats summaries and persisted in the local
+cache, so repeat searches are instant. Requires at least one of
+`query`/`first`/`last`.
+
 Every function accepts `league="NHL"` (currently the only implemented league;
 PWHL/AHL are planned).
 
