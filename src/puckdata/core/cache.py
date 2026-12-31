@@ -51,6 +51,7 @@ class CacheEntry:
 
 
 def make_key(league: str, resource: str, params: dict[str, Any]) -> str:
+    """Deterministic cache key for a (league, resource, params) triple."""
     canonical = json.dumps(
         {"league": league, "resource": resource, "params": params},
         sort_keys=True,
@@ -62,6 +63,7 @@ def make_key(league: str, resource: str, params: dict[str, Any]) -> str:
 
 class Cache:
     def __init__(self, settings: Settings | None = None, db_path: Path | None = None):
+        """Open (or create) the SQLite cache database."""
         self.settings = settings or get_settings()
         self.db_path = db_path or self.settings.cache_dir / "puckdata.db"
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -132,6 +134,11 @@ class Cache:
         ttl: float | None,
         source: str | None = None,
     ) -> None:
+        """Store ``payload`` under the deterministic key for these arguments.
+
+        ``ttl=None`` caches permanently; otherwise the entry expires ``ttl``
+        seconds after ``fetched_at``.
+        """
         key = make_key(league, resource, params)
         now = time.time()
         expires_at = None if ttl is None else now + ttl
@@ -160,6 +167,7 @@ class Cache:
             )
 
     def clear(self, league: str | None = None) -> int:
+        """Delete cached entries (all leagues, or one league). Returns count."""
         if league is None:
             cur = self._conn().execute("DELETE FROM entries")
         else:

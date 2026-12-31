@@ -24,6 +24,7 @@ def configure(**kwargs: object) -> Settings:
 
 
 def cache_dir() -> Path:
+    """Return the directory where puckdata stores its local cache."""
     return config.settings().cache_dir
 
 
@@ -39,6 +40,11 @@ def teams(league: str = "NHL", season: int | None = None, include_defunct: bool 
 
 
 def standings(league: str = "NHL", season: int | None = None):
+    """League standings for a season (defaults to the current season).
+
+    ``season`` is the season's start year (e.g. ``2025`` for 2025-26).
+    Returns a ``ModelList`` of ``Standing``.
+    """
     if league.upper() != "NHL":
         raise NotImplementedError(f"league {league!r} is not implemented yet")
     return _client().standings(season=season)

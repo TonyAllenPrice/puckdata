@@ -40,6 +40,7 @@ _current = Settings()
 
 
 def settings() -> Settings:
+    """Return the current global settings."""
     return _current
 
 
@@ -54,6 +55,7 @@ def update(**kwargs: object) -> Settings:
 
 
 def reset() -> Settings:
+    """Restore factory-default settings (in place, so clients see it)."""
     fresh = Settings()
     for f in fresh.__dataclass_fields__:
         setattr(_current, f, getattr(fresh, f))

@@ -37,6 +37,8 @@ class ModelList(list[Any]):
 
 @dataclass
 class Team:
+    """A hockey team/franchise."""
+
     id: int
     name: str
     abbrev: str
@@ -50,6 +52,8 @@ class Team:
 
 @dataclass
 class GameTeam:
+    """A team as it appears in a game (with score/context)."""
+
     id: int
     name: str
     abbrev: str
@@ -60,6 +64,8 @@ class GameTeam:
 
 @dataclass
 class Game:
+    """A scheduled or completed game."""
+
     id: int
     game_date: str  # ISO 8601 UTC
     game_type: int  # 1=preseason, 2=regular, 3=playoffs (NHL convention)
@@ -72,6 +78,8 @@ class Game:
 
 @dataclass
 class Standing:
+    """A team's standing row for a season."""
+
     team_id: int
     team_name: str
     team_abbrev: str
@@ -87,6 +95,8 @@ class Standing:
 
 @dataclass
 class Player:
+    """A player (roster entry or profile)."""
+
     id: int
     name: str
     position: str = ""
@@ -100,6 +110,8 @@ class Player:
 
 @dataclass
 class SkaterStats:
+    """Season stat line for a skater."""
+
     player_id: int
     name: str
     team_abbrev: str
@@ -126,6 +138,8 @@ class SkaterStats:
 
 @dataclass
 class GoalieStats:
+    """Season stat line for a goalie."""
+
     player_id: int
     name: str
     team_abbrev: str
@@ -148,6 +162,8 @@ class GoalieStats:
 
 @dataclass
 class GameLogEntry:
+    """A player's stat line for a single game."""
+
     game_id: int
     game_date: str
     team_abbrev: str
@@ -171,6 +187,8 @@ class GameLogEntry:
 
 @dataclass
 class BoxScorePlayer:
+    """A player's box-score line for one game."""
+
     player_id: int
     name: str
     position: str
@@ -196,6 +214,8 @@ class BoxScorePlayer:
 
 @dataclass
 class BoxScore:
+    """Box score for a game: home and away player lines."""
+
     game_id: int
     home: ModelList[BoxScorePlayer]
     away: ModelList[BoxScorePlayer]
@@ -203,6 +223,8 @@ class BoxScore:
 
 @dataclass
 class Play:
+    """A single play-by-play event."""
+
     event_id: int
     period: int
     period_type: str

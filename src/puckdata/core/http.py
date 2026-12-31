@@ -53,6 +53,7 @@ class HttpClient:
     def get_bytes(
         self, path: str, params: dict[str, Any] | None = None, min_interval: float | None = None
     ) -> bytes:
+        """GET ``path`` and return the raw response body."""
         return self._request("GET", path, params=params, min_interval=min_interval).content
 
     def _request(
